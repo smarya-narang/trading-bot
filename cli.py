@@ -1,45 +1,103 @@
 import click
+import questionary
+from rich.console import Console
+from rich.table import Table
 from bot.orders import place_order
 
+# Initialize Rich console for beautiful output
+console = Console()
+
+def validate_number(text):
+    """Ensure the user inputs a valid positive number."""
+    try:
+        val = float(text)
+        if val <= 0:
+            return "Value must be greater than 0."
+        return True
+    except ValueError:
+        return "Please enter a valid numeric value."
+
 @click.command()
-@click.option('--symbol', required=True, help='Trading pair symbol (e.g., BTCUSDT)')
-@click.option('--side', type=click.Choice(['BUY', 'SELL'], case_sensitive=False), required=True, help='Order side (BUY or SELL)')
-@click.option('--type', 'order_type', type=click.Choice(['MARKET', 'LIMIT'], case_sensitive=False), required=True, help='Order type (MARKET or LIMIT)')
-@click.option('--quantity', type=float, required=True, help='Quantity to trade')
-@click.option('--price', type=float, help='Price (strictly required for LIMIT orders)')
-def main(symbol, side, order_type, quantity, price):
-    """Simplified Trading Bot for Binance Futures Testnet."""
+def main():
+    """Interactive Binance Futures Trading Bot"""
     
-    # Validation: Ensure price is provided if it's a LIMIT order
-    if order_type.upper() == 'LIMIT' and price is None:
-        click.secho("Error: You must provide a --price for LIMIT orders.", fg="red", err=True)
+    # Clear the terminal and print a nice header
+    console.clear()
+    console.print("\n[bold cyan]🚀 Welcome to the Binance Futures Trading Bot[/bold cyan]\n")
+
+    # Interactive Prompts using Questionary
+    symbol = questionary.text(
+        "Enter trading pair symbol:", 
+        default="BTCUSDT",
+        validate=lambda text: len(text) > 3 or "Symbol is too short."
+    ).ask().upper()
+
+    side = questionary.select(
+        "Select Order Side:",
+        choices=["BUY", "SELL"]
+    ).ask()
+
+    order_type = questionary.select(
+        "Select Order Type:",
+        choices=["MARKET", "LIMIT"]
+    ).ask()
+
+    quantity = float(questionary.text(
+        "Enter quantity to trade:",
+        validate=validate_number
+    ).ask())
+
+    # Only ask for price if it's a LIMIT order
+    price = None
+    if order_type == 'LIMIT':
+        price = float(questionary.text(
+            f"Enter LIMIT price for {symbol}:",
+            validate=validate_number
+        ).ask())
+
+    # Build a beautiful summary table using Rich
+    console.print("\n")
+    table = Table(title="📋 Order Request Summary", title_style="bold magenta")
+    table.add_column("Parameter", style="cyan", justify="right")
+    table.add_column("Value", style="green", justify="left")
+
+    table.add_row("Symbol", symbol)
+    table.add_row("Side", side)
+    table.add_row("Type", order_type)
+    table.add_row("Quantity", str(quantity))
+    if price:
+        table.add_row("Price", str(price))
+
+    console.print(table)
+    console.print("\n")
+
+    # Final Confirmation Prompt
+    confirm = questionary.confirm("Do you want to execute this order on the Testnet?").ask()
+
+    if not confirm:
+        console.print("[bold red]❌ Order cancelled by user.[/bold red]\n")
         return
 
-    # Print the clean output summary
-    click.secho("\n--- Order Request Summary ---", fg="cyan")
-    click.echo(f"Symbol:   {symbol.upper()}")
-    click.echo(f"Side:     {side.upper()}")
-    click.echo(f"Type:     {order_type.upper()}")
-    click.echo(f"Quantity: {quantity}")
-    if price:
-        click.echo(f"Price:    {price}")
-    click.echo("-----------------------------\n")
-
-    click.echo("Sending request to Binance...")
+    console.print("[bold yellow]⏳ Sending request to Binance...[/bold yellow]")
     
-    # Call the logic from bot/orders.py
+    # Execute the order logic
     success, result = place_order(symbol, side, order_type, quantity, price)
 
     # Print the final success or failure message
     if success:
-        click.secho("\n✅ Order Placed Successfully!", fg="green", bold=True)
-        click.echo("--- Order Details ---")
+        console.print("\n[bold green]✅ Order Placed Successfully![/bold green]")
+        
+        # Display details in a clean way
+        details_table = Table(show_header=False, box=None)
+        details_table.add_column("Key", style="cyan")
+        details_table.add_column("Value", style="white")
         for key, value in result.items():
-            click.echo(f"{key}: {value}")
-        click.echo("---------------------\n")
+            details_table.add_row(f"{key}:", str(value))
+        console.print(details_table)
+        console.print("\n")
     else:
-        click.secho("\n❌ Order Failed!", fg="red", bold=True)
-        click.echo(f"Reason: {result}\n")
+        console.print(f"\n[bold red]❌ Order Failed![/bold red]")
+        console.print(f"[white]Reason:[/white] {result}\n")
 
 if __name__ == '__main__':
     main()

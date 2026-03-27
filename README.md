@@ -115,3 +115,12 @@ python cli.py --symbol BTCUSDT --side BUY --type LIMIT --quantity 0.01 --price 6
 5. Network and API exceptions
 
 Logs are output to the terminal in real-time and concurrently appended to trading_bot.log in the root directory.
+
+
+## 💻 How to Run
+
+As a bonus feature, this bot includes an **Enhanced CLI UX** featuring interactive menus, prompt validation, and color-coded terminal outputs using the `questionary` and `rich` libraries.
+
+Simply run the script to launch the interactive interface:
+```bash
+python cli.py
